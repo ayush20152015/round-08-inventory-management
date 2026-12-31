@@ -1,0 +1,526 @@
+[
+  {
+    "title": "Receive and issue goods",
+    "explanation": "10 bolts arrive and 3 leave.",
+    "steps": [
+      {
+        "request": "POST /api/warehouses",
+        "body": {
+          "code": "NORTH",
+          "name": "North"
+        },
+        "expect": {
+          "status": 201
+        }
+      },
+      {
+        "request": "POST /api/warehouses",
+        "body": {
+          "code": "SOUTH",
+          "name": "South"
+        },
+        "expect": {
+          "status": 201
+        }
+      },
+      {
+        "request": "POST /api/products",
+        "body": {
+          "sku": "BOLT",
+          "name": "Bolt M8",
+          "reorderLevel": 3
+        },
+        "expect": {
+          "status": 201
+        }
+      },
+      {
+        "request": "POST /api/stock/receipts",
+        "body": {
+          "sku": "BOLT",
+          "warehouse": "NORTH",
+          "quantity": 10,
+          "reference": "PO-1"
+        },
+        "expect": {
+          "status": 201
+        }
+      },
+      {
+        "request": "POST /api/stock/issues",
+        "body": {
+          "sku": "BOLT",
+          "warehouse": "NORTH",
+          "quantity": 3
+        },
+        "expect": {
+          "status": 201
+        }
+      },
+      {
+        "request": "GET /api/stock/BOLT",
+        "expect": {
+          "status": 200,
+          "body": {
+            "sku": "BOLT",
+            "onHand": 7,
+            "warehouses": [
+              {
+                "warehouse": "NORTH",
+                "onHand": 7,
+                "reserved": 0,
+                "available": 7
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "title": "Transfer between warehouses",
+    "explanation": "The total of 10 stays the same, and both sides appear in the history.",
+    "steps": [
+      {
+        "request": "POST /api/warehouses",
+        "body": {
+          "code": "NORTH",
+          "name": "North"
+        },
+        "expect": {
+          "status": 201
+        }
+      },
+      {
+        "request": "POST /api/warehouses",
+        "body": {
+          "code": "SOUTH",
+          "name": "South"
+        },
+        "expect": {
+          "status": 201
+        }
+      },
+      {
+        "request": "POST /api/products",
+        "body": {
+          "sku": "BOLT",
+          "name": "Bolt M8",
+          "reorderLevel": 3
+        },
+        "expect": {
+          "status": 201
+        }
+      },
+      {
+        "request": "POST /api/stock/receipts",
+        "body": {
+          "sku": "BOLT",
+          "warehouse": "NORTH",
+          "quantity": 10,
+          "reference": "PO-1"
+        },
+        "expect": {
+          "status": 201
+        }
+      },
+      {
+        "request": "POST /api/stock/transfers",
+        "body": {
+          "sku": "BOLT",
+          "from": "NORTH",
+          "to": "SOUTH",
+          "quantity": 4,
+          "reference": "TR-1"
+        },
+        "expect": {
+          "status": 201,
+          "body": {
+            "from": {
+              "warehouse": "NORTH",
+              "onHand": 6
+            },
+            "to": {
+              "warehouse": "SOUTH",
+              "onHand": 4
+            }
+          }
+        }
+      },
+      {
+        "request": "GET /api/stock/BOLT/movements",
+        "expect": {
+          "status": 200,
+          "body": {
+            "data": [
+              {
+                "type": "transfer_in",
+                "quantity": 4,
+                "balance": 4
+              },
+              {
+                "type": "transfer_out",
+                "quantity": -4,
+                "balance": 6
+              },
+              {
+                "type": "receipt",
+                "quantity": 10,
+                "balance": 10
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "title": "Reserved goods cannot leave",
+    "explanation": "8 of 10 are reserved, so only 2 are available.",
+    "steps": [
+      {
+        "request": "POST /api/warehouses",
+        "body": {
+          "code": "NORTH",
+          "name": "North"
+        },
+        "expect": {
+          "status": 201
+        }
+      },
+      {
+        "request": "POST /api/warehouses",
+        "body": {
+          "code": "SOUTH",
+          "name": "South"
+        },
+        "expect": {
+          "status": 201
+        }
+      },
+      {
+        "request": "POST /api/products",
+        "body": {
+          "sku": "BOLT",
+          "name": "Bolt M8",
+          "reorderLevel": 3
+        },
+        "expect": {
+          "status": 201
+        }
+      },
+      {
+        "request": "POST /api/stock/receipts",
+        "body": {
+          "sku": "BOLT",
+          "warehouse": "NORTH",
+          "quantity": 10,
+          "reference": "PO-1"
+        },
+        "expect": {
+          "status": 201
+        }
+      },
+      {
+        "request": "POST /api/reservations",
+        "body": {
+          "orderId": "ORD-1",
+          "lines": [
+            {
+              "sku": "BOLT",
+              "warehouse": "NORTH",
+              "quantity": 8
+            }
+          ]
+        },
+        "expect": {
+          "status": 201
+        }
+      },
+      {
+        "request": "POST /api/stock/issues",
+        "body": {
+          "sku": "BOLT",
+          "warehouse": "NORTH",
+          "quantity": 3
+        },
+        "expect": {
+          "status": 409,
+          "body": {
+            "error": {
+              "code": "INSUFFICIENT_STOCK"
+            }
+          }
+        }
+      },
+      {
+        "request": "POST /api/stock/issues",
+        "body": {
+          "sku": "BOLT",
+          "warehouse": "NORTH",
+          "quantity": 2
+        },
+        "expect": {
+          "status": 201,
+          "body": {
+            "onHand": 8,
+            "reserved": 8,
+            "available": 0
+          }
+        }
+      }
+    ]
+  },
+  {
+    "title": "A refused reservation reserves nothing",
+    "explanation": "There are no bolts in SOUTH, so the first line must not stay reserved.",
+    "steps": [
+      {
+        "request": "POST /api/warehouses",
+        "body": {
+          "code": "NORTH",
+          "name": "North"
+        },
+        "expect": {
+          "status": 201
+        }
+      },
+      {
+        "request": "POST /api/warehouses",
+        "body": {
+          "code": "SOUTH",
+          "name": "South"
+        },
+        "expect": {
+          "status": 201
+        }
+      },
+      {
+        "request": "POST /api/products",
+        "body": {
+          "sku": "BOLT",
+          "name": "Bolt M8",
+          "reorderLevel": 3
+        },
+        "expect": {
+          "status": 201
+        }
+      },
+      {
+        "request": "POST /api/stock/receipts",
+        "body": {
+          "sku": "BOLT",
+          "warehouse": "NORTH",
+          "quantity": 10,
+          "reference": "PO-1"
+        },
+        "expect": {
+          "status": 201
+        }
+      },
+      {
+        "request": "POST /api/reservations",
+        "body": {
+          "orderId": "ORD-1",
+          "lines": [
+            {
+              "sku": "BOLT",
+              "warehouse": "NORTH",
+              "quantity": 5
+            },
+            {
+              "sku": "BOLT",
+              "warehouse": "SOUTH",
+              "quantity": 1
+            }
+          ]
+        },
+        "expect": {
+          "status": 409,
+          "body": {
+            "error": {
+              "code": "INSUFFICIENT_STOCK"
+            }
+          }
+        }
+      },
+      {
+        "request": "GET /api/stock/BOLT",
+        "expect": {
+          "status": 200,
+          "body": {
+            "onHand": 10,
+            "reserved": 0,
+            "available": 10
+          }
+        }
+      }
+    ]
+  },
+  {
+    "title": "Shipping a reservation",
+    "explanation": "The goods are no longer on hand and no longer reserved.",
+    "steps": [
+      {
+        "request": "POST /api/warehouses",
+        "body": {
+          "code": "NORTH",
+          "name": "North"
+        },
+        "expect": {
+          "status": 201
+        }
+      },
+      {
+        "request": "POST /api/warehouses",
+        "body": {
+          "code": "SOUTH",
+          "name": "South"
+        },
+        "expect": {
+          "status": 201
+        }
+      },
+      {
+        "request": "POST /api/products",
+        "body": {
+          "sku": "BOLT",
+          "name": "Bolt M8",
+          "reorderLevel": 3
+        },
+        "expect": {
+          "status": 201
+        }
+      },
+      {
+        "request": "POST /api/stock/receipts",
+        "body": {
+          "sku": "BOLT",
+          "warehouse": "NORTH",
+          "quantity": 10,
+          "reference": "PO-1"
+        },
+        "expect": {
+          "status": 201
+        }
+      },
+      {
+        "request": "POST /api/reservations",
+        "body": {
+          "orderId": "ORD-1",
+          "lines": [
+            {
+              "sku": "BOLT",
+              "warehouse": "NORTH",
+              "quantity": 4
+            }
+          ]
+        },
+        "save": {
+          "id": "id"
+        },
+        "expect": {
+          "status": 201,
+          "body": {
+            "status": "active"
+          }
+        }
+      },
+      {
+        "request": "POST /api/reservations/{{id}}/fulfil",
+        "expect": {
+          "status": 200,
+          "body": {
+            "status": "fulfilled"
+          }
+        }
+      },
+      {
+        "request": "GET /api/stock/BOLT",
+        "expect": {
+          "status": 200,
+          "body": {
+            "onHand": 6,
+            "reserved": 0,
+            "available": 6
+          }
+        }
+      }
+    ]
+  },
+  {
+    "title": "Low stock at exactly the reorder level",
+    "explanation": "3 are left and the reorder level is 3.",
+    "steps": [
+      {
+        "request": "POST /api/warehouses",
+        "body": {
+          "code": "NORTH",
+          "name": "North"
+        },
+        "expect": {
+          "status": 201
+        }
+      },
+      {
+        "request": "POST /api/warehouses",
+        "body": {
+          "code": "SOUTH",
+          "name": "South"
+        },
+        "expect": {
+          "status": 201
+        }
+      },
+      {
+        "request": "POST /api/products",
+        "body": {
+          "sku": "BOLT",
+          "name": "Bolt M8",
+          "reorderLevel": 3
+        },
+        "expect": {
+          "status": 201
+        }
+      },
+      {
+        "request": "POST /api/stock/receipts",
+        "body": {
+          "sku": "BOLT",
+          "warehouse": "NORTH",
+          "quantity": 10,
+          "reference": "PO-1"
+        },
+        "expect": {
+          "status": 201
+        }
+      },
+      {
+        "request": "POST /api/stock/issues",
+        "body": {
+          "sku": "BOLT",
+          "warehouse": "NORTH",
+          "quantity": 7
+        },
+        "expect": {
+          "status": 201
+        }
+      },
+      {
+        "request": "GET /api/alerts/low-stock",
+        "expect": {
+          "status": 200,
+          "body": {
+            "data": [
+              {
+                "sku": "BOLT",
+                "reorderLevel": 3,
+                "available": 3
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+]
